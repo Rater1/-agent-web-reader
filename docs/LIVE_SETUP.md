@@ -95,6 +95,37 @@ be needed after changing an environment variable; the Windows user-value
 fallback supports an already-running launcher without copying another process's
 environment. Do not put the key in a command argument or send it to an agent.
 
+### If curl changes after setup
+
+A Windows update or a manual upgrade can replace curl at the same path.
+The reader checks the file against `curl_sha256` before a live search. A
+mismatch can produce `RUNTIME_CONFIG_INVALID`. Other invalid settings can
+also produce this error. The offline fixture does not check this binding.
+
+From the repository root, inspect the configured file without executing it.
+
+```powershell
+$cfg = Get-Content -LiteralPath .\runtime.local.json -Raw -Encoding UTF8 | ConvertFrom-Json
+$curlPath = $cfg.curl_path
+(Get-Item -LiteralPath $curlPath).VersionInfo.FileVersion
+$signature = Get-AuthenticodeSignature -LiteralPath $curlPath
+$signature.Status
+$signature.SignerCertificate.Subject
+$cfg.curl_sha256
+(Get-FileHash -LiteralPath $curlPath -Algorithm SHA256).Hash.ToLowerInvariant()
+```
+
+1. Confirm the path and the origin of the update. For the Windows system
+   copy, check for a `Valid` signature from Microsoft Windows. For a separate
+   distribution, verify the binary against that publisher's trusted release
+   information. Stop if you cannot verify the replacement.
+2. If the hashes already match, leave the pin alone and check the other
+   settings in section 3. For a verified replacement at the same path, edit
+   only `curl_sha256` in `runtime.local.json` using the new 64 lowercase hex
+   digits. Save as UTF-8 without a BOM. Keep this file private.
+3. Leave the source freeze and release manifest unchanged. Follow section 4
+   for a new bounded request when ready. A live search can consume credit.
+
 ## 4. Run one bounded request
 
 Send a public query to `python -I -S -B agent_web.py`, then read one returned
